@@ -1,0 +1,1471 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Map Explorer Pro</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+ --blue:#2563eb;
+ --dark:#172033;
+ --muted:#64748b;
+ --border:#dbe2ea;
+ --bg:#f4f7fb;
+}
+
+body{
+ font-family:Arial,sans-serif;
+ color:var(--dark);
+ background:var(--bg);
+ overflow:hidden;
+}
+
+header{
+ height:64px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:0 18px;
+ background:white;
+ box-shadow:0 2px 9px #0001;
+ position:relative;
+ z-index:1000;
+}
+
+.logo{font-size:20px;font-weight:800;color:var(--blue)}
+.logo span{color:var(--dark)}
+.header-actions{display:flex;gap:8px}
+
+button,select,input{font:inherit}
+
+button{
+ border:0;
+ border-radius:8px;
+ padding:11px 13px;
+ background:var(--blue);
+ color:white;
+ font-weight:700;
+ cursor:pointer;
+ transition:.2s;
+}
+
+button:hover{filter:brightness(.92)}
+button:disabled{opacity:.55;cursor:wait}
+.secondary{background:#e8efff;color:#1e40af}
+.danger{background:#fee2e2;color:#b91c1c}
+
+.app{display:flex;height:calc(100vh - 64px)}
+
+.sidebar{
+ width:355px;
+ flex-shrink:0;
+ background:white;
+ padding:17px;
+ overflow-y:auto;
+ z-index:500;
+ box-shadow:2px 0 12px #0001;
+}
+
+.section{margin-bottom:18px}
+h3{font-size:16px;margin-bottom:11px}
+h4{font-size:13px;margin:11px 0 7px}
+
+input,select{
+ width:100%;
+ padding:11px;
+ border:1px solid var(--border);
+ border-radius:8px;
+ margin-bottom:8px;
+ background:white;
+ outline:none;
+ font-size:14px;
+}
+
+input:focus,select:focus{
+ border-color:var(--blue);
+ box-shadow:0 0 0 2px #2563eb18;
+}
+
+.full{width:100%;margin-bottom:8px}
+
+hr{
+ border:0;
+ border-top:1px solid #e9edf2;
+ margin:16px 0;
+}
+
+.info{
+ background:#f1f5f9;
+ border-radius:9px;
+ padding:11px;
+ font-size:13px;
+ line-height:1.65;
+ margin-top:7px;
+ overflow-wrap:anywhere;
+}
+
+.small{
+ font-size:11px;
+ color:var(--muted);
+ line-height:1.5;
+}
+
+.field-wrap{position:relative}
+
+.suggestions{
+ position:absolute;
+ top:calc(100% - 8px);
+ left:0;
+ right:0;
+ background:white;
+ border:1px solid var(--border);
+ border-radius:8px;
+ box-shadow:0 8px 20px #0002;
+ z-index:2000;
+ max-height:240px;
+ overflow-y:auto;
+}
+
+.suggestion{
+ display:block;
+ width:100%;
+ text-align:left;
+ background:white;
+ color:var(--dark);
+ border-radius:0;
+ padding:11px;
+ font-size:12px;
+ font-weight:400;
+ border-bottom:1px solid #edf0f4;
+}
+
+.suggestion:hover{background:#eff6ff}
+
+.marker-item{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+ align-items:center;
+ border-bottom:1px solid #edf0f4;
+ padding:9px 0;
+ font-size:12px;
+}
+
+.marker-item span{overflow-wrap:anywhere}
+.marker-item button{padding:7px 9px;font-size:11px;flex-shrink:0}
+
+.step{
+ padding:9px 3px;
+ border-bottom:1px solid #e8edf3;
+ font-size:12px;
+ line-height:1.5;
+}
+
+#map{flex:1;min-width:0;height:100%}
+
+.floating{
+ position:absolute;
+ right:18px;
+ bottom:22px;
+ z-index:450;
+ display:flex;
+ flex-direction:column;
+ gap:8px;
+}
+
+.floating button{
+ width:44px;
+ height:44px;
+ padding:0;
+ background:white;
+ color:var(--dark);
+ font-size:20px;
+ box-shadow:0 2px 10px #0002;
+}
+
+#mobileMenu{display:none}
+#status{
+ font-size:12px;
+ color:var(--muted);
+ margin-top:8px;
+ overflow-wrap:anywhere;
+}
+
+.leaflet-control-attribution{font-size:10px!important}
+
+@media(max-width:760px){
+
+ header{height:58px;padding:0 9px}
+ .logo{font-size:16px}
+ .app{height:calc(100vh - 58px)}
+
+ .sidebar{
+  position:absolute;
+  top:58px;
+  bottom:0;
+  left:0;
+  width:min(355px,90vw);
+  transform:translateX(-110%);
+  transition:transform .25s;
+ }
+
+ .sidebar.open{transform:translateX(0)}
+ #mobileMenu{display:block}
+ .header-actions button{padding:9px;font-size:12px}
+ .floating{right:10px;bottom:15px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">🌍 Map <span>Explorer Pro</span></div>
+
+ <div class="header-actions">
+  <button id="mobileMenu" class="secondary" onclick="toggleSidebar()">☰</button>
+  <button onclick="findMe()">📍 My Location</button>
+ </div>
+</header>
+
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+
+<section class="section">
+<h3>🔎 Search Places</h3>
+
+<div class="field-wrap">
+ <input id="searchInput" placeholder="Search a city, address or place..." autocomplete="off">
+ <div id="searchSuggestions" class="suggestions" hidden></div>
+</div>
+
+<div id="searchInfo" class="info">
+ Search for a place and select a suggestion.
+</div>
+</section>
+
+<hr>
+
+<section class="section">
+<h3>🧭 Directions</h3>
+
+<h4>Starting Point</h4>
+
+<div class="field-wrap">
+ <input id="originInput" placeholder="Enter starting point..." autocomplete="off">
+ <div id="originSuggestions" class="suggestions" hidden></div>
+</div>
+
+<button class="full secondary" onclick="useCurrentLocationAsOrigin()">
+📍 Use My Location
+</button>
+
+<h4>Destination</h4>
+
+<div class="field-wrap">
+ <input id="destinationInput" placeholder="Enter destination..." autocomplete="off">
+ <div id="destinationSuggestions" class="suggestions" hidden></div>
+</div>
+
+<h4>Travel Mode</h4>
+
+<select id="travelMode">
+ <option value="drive">🚗 Driving</option>
+ <option value="walk">🚶 Walking</option>
+ <option value="bicycle">🚴 Cycling</option>
+ <option value="scooter">🛵 Scooter</option>
+ <option value="motorcycle">🏍️ Motorcycle</option>
+</select>
+
+<button id="routeButton" class="full" onclick="getDirections()">
+Find Best Route
+</button>
+
+<div id="routeInfo" class="info">
+Choose a starting point and destination.
+</div>
+
+<div id="directions"></div>
+</section>
+
+<hr>
+
+<section class="section">
+<h3>🗺️ Map Style</h3>
+
+<select id="mapStyle" onchange="changeMapStyle()">
+ <option value="osm">Geoapify Standard</option>
+ <option value="bright">Geoapify Bright</option>
+ <option value="dark">Geoapify Dark</option>
+ <option value="positron">Geoapify Light</option>
+</select>
+
+<p class="small">
+All styles use Geoapify map tiles.
+</p>
+</section>
+
+<hr>
+
+<section class="section">
+<h3>📏 Distance Calculator</h3>
+
+<button class="full" onclick="startMeasure()">Start Measuring</button>
+<button class="full secondary" onclick="clearMeasurement()">Clear Measurement</button>
+
+<div id="distanceInfo" class="info">
+Click two points on the map to measure distance.
+</div>
+</section>
+
+<hr>
+
+<section class="section">
+<h3>📌 Saved Markers</h3>
+
+<p class="small">Click anywhere on the map to save a location.</p>
+
+<div id="markerList"></div>
+
+<button class="full danger" style="margin-top:10px" onclick="clearMarkers()">
+Delete All Markers
+</button>
+</section>
+
+<hr>
+
+<section class="section">
+<h3>⚙️ Controls</h3>
+
+<button class="full secondary" onclick="resetMap()">Reset Map</button>
+<button class="full secondary" onclick="clearRoute()">Clear Route</button>
+
+<div id="status">Loading map...</div>
+
+<p class="small" style="margin-top:10px">
+Search and routing by Geoapify.
+Map data © OpenStreetMap contributors.
+</p>
+</section>
+
+</aside>
+
+<div id="map"></div>
+
+<div class="floating">
+ <button onclick="zoomIn()">+</button>
+ <button onclick="zoomOut()">−</button>
+ <button onclick="findMe()">📍</button>
+</div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+// ==================================================
+// 1. GEOAPIFY API KEY
+// ==================================================
+
+// ADD YOUR GEOAPIFY API KEY HERE
+
+const GEOAPIFY_API_KEY = "96851a18a2db4c21b04d2a9541b19716";
+
+
+// ==================================================
+// 2. GLOBAL VARIABLES
+// ==================================================
+
+let map;
+let currentLocation = null;
+
+let selectedSearchPlace = null;
+let selectedOrigin = null;
+let selectedDestination = null;
+
+let markers = [];
+
+let searchMarker = null;
+let currentLocationMarker = null;
+
+let routeLayer = null;
+let routeStopMarkers = [];
+
+let measureMode = false;
+let measurePoints = [];
+let measureMarkers = [];
+let measureLine = null;
+
+const INDIA_CENTER = [22.9734,78.6569];
+
+const tileLayers = {};
+
+
+// ==================================================
+// 3. COMMON FUNCTIONS
+// ==================================================
+
+function setStatus(message){
+ document.getElementById("status").textContent = message;
+}
+
+function hasApiKey(){
+
+ return typeof GEOAPIFY_API_KEY === "string" &&
+ GEOAPIFY_API_KEY.trim().length > 10 &&
+ GEOAPIFY_API_KEY !== "PASTE_YOUR_GEOAPIFY_API_KEY_HERE";
+
+}
+
+function escapeHTML(value){
+
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+
+}
+
+function formatDistance(meters){
+
+ if(meters >= 1000){
+  return (meters/1000).toFixed(2)+" km";
+ }
+
+ return meters.toFixed(0)+" m";
+
+}
+
+function formatTime(seconds){
+
+ const minutes = Math.round(seconds/60);
+
+ if(minutes < 60){
+  return minutes+" minutes";
+ }
+
+ const hours = Math.floor(minutes/60);
+
+ return hours+" hr "+(minutes%60)+" min";
+
+}
+
+function modeLabel(mode){
+
+ return({
+  drive:"Driving",
+  walk:"Walking",
+  bicycle:"Cycling",
+  scooter:"Scooter",
+  motorcycle:"Motorcycle"
+ })[mode] || mode;
+
+}
+
+
+// ==================================================
+// 4. INITIALIZE MAP
+// ==================================================
+
+function initializeMap(){
+
+ if(typeof L === "undefined"){
+  setStatus("Leaflet failed to load. Check your internet connection.");
+  return;
+ }
+
+ map = L.map("map",{
+  zoomControl:true
+ }).setView(INDIA_CENTER,5);
+
+ const attribution =
+ 'Powered by <a href="https://www.geoapify.com/">Geoapify</a> | &copy; OpenStreetMap contributors';
+
+ // FIXED MAP TILE SERVER
+ // No longer uses the blocked OSM volunteer-run tile server.
+
+ if(hasApiKey()){
+
+  const key = encodeURIComponent(GEOAPIFY_API_KEY.trim());
+
+  tileLayers.osm = L.tileLayer(
+   "https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+key,
+   {maxZoom:20,attribution}
+  );
+
+  tileLayers.bright = L.tileLayer(
+   "https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey="+key,
+   {maxZoom:20,attribution}
+  );
+
+  tileLayers.dark = L.tileLayer(
+   "https://maps.geoapify.com/v1/tile/dark-matter/{z}/{x}/{y}.png?apiKey="+key,
+   {maxZoom:20,attribution}
+  );
+
+  tileLayers.positron = L.tileLayer(
+   "https://maps.geoapify.com/v1/tile/positron/{z}/{x}/{y}.png?apiKey="+key,
+   {maxZoom:20,attribution}
+  );
+
+  tileLayers.osm.addTo(map);
+
+ }else{
+
+  setStatus("Enter your Geoapify API key to load the map.");
+ }
+
+ map.on("click",e=>{
+
+  if(measureMode){
+   addMeasurePoint(e.latlng.lat,e.latlng.lng);
+  }else{
+   addMarker(e.latlng.lat,e.latlng.lng);
+  }
+
+ });
+
+ setupAutocomplete("searchInput","searchSuggestions","search");
+ setupAutocomplete("originInput","originSuggestions","origin");
+ setupAutocomplete("destinationInput","destinationSuggestions","destination");
+
+ if(hasApiKey()){
+  setStatus("Map loaded. Geoapify services ready.");
+ }
+
+}
+
+
+// ==================================================
+// 5. AUTOCOMPLETE SEARCH
+// ==================================================
+
+function setupAutocomplete(inputId,listId,type){
+
+ const input = document.getElementById(inputId);
+ const list = document.getElementById(listId);
+
+ let timer = null;
+ let controller = null;
+ let lastResults = [];
+ let requestNumber = 0;
+
+ input.addEventListener("input",()=>{
+
+  clearTimeout(timer);
+
+  requestNumber++;
+
+  const thisRequest = requestNumber;
+
+  if(controller){
+   controller.abort();
+   controller = null;
+  }
+
+  list.innerHTML = "";
+  list.hidden = true;
+  lastResults = [];
+
+  if(type==="origin") selectedOrigin = null;
+  if(type==="destination") selectedDestination = null;
+  if(type==="search") selectedSearchPlace = null;
+
+  if(!hasApiKey()){
+   setStatus("Please enter your Geoapify API key.");
+   return;
+  }
+
+  const searchText = input.value.trim();
+
+  if(searchText.length < 3){
+   return;
+  }
+
+  timer = setTimeout(async()=>{
+
+   controller = new AbortController();
+
+   try{
+
+    setStatus("Searching for places...");
+
+    const params = new URLSearchParams({
+     text:searchText,
+     format:"json",
+     limit:"8",
+     lang:"en",
+     filter:"countrycode:in",
+     apiKey:GEOAPIFY_API_KEY.trim()
+    });
+
+    const response = await fetch(
+     "https://api.geoapify.com/v1/geocode/autocomplete?"+params.toString(),
+     {signal:controller.signal}
+    );
+
+    const data = await response.json();
+
+    if(thisRequest !== requestNumber) return;
+
+    if(!response.ok){
+     throw new Error(data.message || data.error || "Search failed: "+response.status);
+    }
+
+    let places = data.results || [];
+
+    if(!places.length && data.features){
+
+     places = data.features.map(feature=>({
+      ...feature.properties,
+      lat:feature.properties.lat ?? feature.geometry?.coordinates?.[1],
+      lon:feature.properties.lon ?? feature.geometry?.coordinates?.[0]
+     }));
+
+    }
+
+    lastResults = places.filter(place=>
+     Number.isFinite(Number(place.lat)) &&
+     Number.isFinite(Number(place.lon))
+    );
+
+    list.innerHTML = "";
+
+    if(lastResults.length === 0){
+
+     const empty = document.createElement("div");
+     empty.className = "suggestion";
+     empty.textContent = "No places found. Try another search.";
+
+     list.appendChild(empty);
+     list.hidden = false;
+
+     setStatus("No matching places found.");
+     return;
+
+    }
+
+    lastResults.forEach(place=>{
+
+     const button = document.createElement("button");
+
+     button.type = "button";
+     button.className = "suggestion";
+
+     button.textContent =
+      place.formatted ||
+      place.address_line1 ||
+      place.name ||
+      `${place.lat}, ${place.lon}`;
+
+     button.addEventListener("click",()=>{
+      selectPlace(place,type,input,list);
+     });
+
+     list.appendChild(button);
+
+    });
+
+    list.hidden = false;
+
+    setStatus(lastResults.length+" suggestions found.");
+
+   }catch(error){
+
+    if(error.name === "AbortError") return;
+    if(thisRequest !== requestNumber) return;
+
+    console.error("Autocomplete error:",error);
+
+    list.innerHTML = "";
+
+    const errorItem = document.createElement("div");
+    errorItem.className = "suggestion";
+    errorItem.textContent = error.message || "Unable to load suggestions.";
+
+    list.appendChild(errorItem);
+    list.hidden = false;
+
+    setStatus("Search failed: "+error.message);
+
+   }
+
+  },350);
+
+ });
+
+ input.addEventListener("keydown",event=>{
+
+  if(event.key === "Escape"){
+   list.hidden = true;
+  }
+
+  if(event.key === "Enter" && !list.hidden && lastResults.length > 0){
+
+   event.preventDefault();
+
+   selectPlace(lastResults[0],type,input,list);
+
+  }
+
+ });
+
+ document.addEventListener("click",event=>{
+
+  if(!list.contains(event.target) && event.target !== input){
+   list.hidden = true;
+  }
+
+ });
+
+}
+
+
+// ==================================================
+// 6. SELECT SEARCH RESULT
+// ==================================================
+
+function selectPlace(place,type,input,list){
+
+ const selection = {
+
+  lat:Number(place.lat),
+  lon:Number(place.lon),
+
+  label:
+   place.formatted ||
+   place.address_line1 ||
+   place.name ||
+   "Selected place"
+
+ };
+
+ if(
+  !Number.isFinite(selection.lat) ||
+  !Number.isFinite(selection.lon) ||
+  selection.lat < -90 ||
+  selection.lat > 90 ||
+  selection.lon < -180 ||
+  selection.lon > 180
+ ){
+
+  setStatus("Invalid location coordinates.");
+  return;
+
+ }
+
+ input.value = selection.label;
+ list.hidden = true;
+
+ if(type === "search"){
+
+  selectedSearchPlace = selection;
+
+  map.setView([selection.lat,selection.lon],16);
+
+  if(searchMarker){
+   map.removeLayer(searchMarker);
+  }
+
+  searchMarker = L.marker([
+   selection.lat,
+   selection.lon
+  ]).addTo(map);
+
+  searchMarker.bindPopup(
+   "<b>"+escapeHTML(selection.label)+"</b>"
+  ).openPopup();
+
+  document.getElementById("searchInfo").textContent =
+   selection.label;
+
+  if(window.innerWidth <= 760){
+   document.getElementById("sidebar").classList.remove("open");
+  }
+
+ }else if(type === "origin"){
+
+  selectedOrigin = selection;
+
+ }else{
+
+  selectedDestination = selection;
+
+ }
+
+ setStatus("Place selected: "+selection.label);
+
+}
+
+
+// ==================================================
+// 7. SAVED MARKERS
+// ==================================================
+
+function addMarker(lat,lon){
+
+ const marker = L.marker([lat,lon]).addTo(map);
+
+ const label =
+  "Latitude: "+lat.toFixed(6)+
+  ", Longitude: "+lon.toFixed(6);
+
+ marker.bindPopup(
+  "<b>Saved location</b><br>"+label
+ );
+
+ markers.push({marker,lat,lon});
+
+ updateMarkerList();
+
+ setStatus("Marker added.");
+
+}
+
+function updateMarkerList(){
+
+ const list = document.getElementById("markerList");
+
+ list.innerHTML = "";
+
+ markers.forEach((item,index)=>{
+
+  const row = document.createElement("div");
+  row.className = "marker-item";
+
+  const span = document.createElement("span");
+
+  span.textContent =
+   "#"+(index+1)+" "+
+   item.lat.toFixed(4)+", "+
+   item.lon.toFixed(4);
+
+  span.style.cursor = "pointer";
+
+  span.addEventListener("click",()=>{
+   map.setView([item.lat,item.lon],16);
+   item.marker.openPopup();
+  });
+
+  const btn = document.createElement("button");
+
+  btn.className = "danger";
+  btn.textContent = "Delete";
+
+  btn.addEventListener("click",()=>{
+
+   map.removeLayer(item.marker);
+
+   markers.splice(markers.indexOf(item),1);
+
+   updateMarkerList();
+
+   setStatus("Marker deleted.");
+
+  });
+
+  row.append(span,btn);
+  list.appendChild(row);
+
+ });
+
+}
+
+function clearMarkers(){
+
+ markers.forEach(item=>{
+  map.removeLayer(item.marker);
+ });
+
+ markers = [];
+
+ updateMarkerList();
+
+ setStatus("All markers deleted.");
+
+}
+
+
+// ==================================================
+// 8. CURRENT LOCATION
+// ==================================================
+
+function getCurrentPosition(){
+
+ return new Promise((resolve,reject)=>{
+
+  if(!navigator.geolocation){
+
+   reject(new Error("Geolocation is not supported by this browser."));
+   return;
+
+  }
+
+  navigator.geolocation.getCurrentPosition(
+
+   resolve,
+
+   error=>{
+
+    const messages = {
+     1:"Location permission denied.",
+     2:"Location unavailable.",
+     3:"Location request timed out."
+    };
+
+    reject(new Error(messages[error.code] || "Unable to get location."));
+
+   },
+
+   {
+    enableHighAccuracy:true,
+    timeout:15000,
+    maximumAge:0
+   }
+
+  );
+
+ });
+
+}
+
+async function findMe(){
+
+ try{
+
+  setStatus("Finding your location...");
+
+  const position = await getCurrentPosition();
+
+  currentLocation = {
+   lat:position.coords.latitude,
+   lon:position.coords.longitude
+  };
+
+  map.setView([
+   currentLocation.lat,
+   currentLocation.lon
+  ],16);
+
+  if(currentLocationMarker){
+   map.removeLayer(currentLocationMarker);
+  }
+
+  currentLocationMarker = L.marker([
+   currentLocation.lat,
+   currentLocation.lon
+  ]).addTo(map);
+
+  currentLocationMarker.bindPopup(
+   "📍 Your current location"
+  ).openPopup();
+
+  setStatus("Your location found.");
+
+ }catch(error){
+
+  alert(error.message);
+  setStatus(error.message);
+
+ }
+
+}
+
+async function useCurrentLocationAsOrigin(){
+
+ try{
+
+  if(!currentLocation){
+
+   setStatus("Getting your location...");
+
+   const position = await getCurrentPosition();
+
+   currentLocation = {
+    lat:position.coords.latitude,
+    lon:position.coords.longitude
+   };
+
+  }
+
+  setOriginFromCoords(
+   currentLocation.lat,
+   currentLocation.lon
+  );
+
+ }catch(error){
+
+  alert(error.message);
+  setStatus(error.message);
+
+ }
+
+}
+
+function setOriginFromCoords(lat,lon){
+
+ selectedOrigin = {
+  lat,
+  lon,
+  label:"My Current Location"
+ };
+
+ document.getElementById("originInput").value =
+  "My Current Location";
+
+ document.getElementById("originSuggestions").hidden = true;
+
+ setStatus("Current location selected as route origin.");
+
+}
+
+
+// ==================================================
+// 9. DIRECTIONS AND ROUTING
+// ==================================================
+
+async function getDirections(){
+
+ if(!hasApiKey()){
+  alert("Please add your Geoapify API key.");
+  return;
+ }
+
+ if(!selectedOrigin || !selectedDestination){
+
+  alert("Please select both starting point and destination from the suggestions.");
+  return;
+
+ }
+
+ const button = document.getElementById("routeButton");
+
+ clearRoute();
+
+ button.disabled = true;
+ button.textContent = "Calculating...";
+
+ setStatus("Calculating route...");
+
+ document.getElementById("routeInfo").textContent =
+  "Please wait while your route is calculated.";
+
+ try{
+
+  const mode = document.getElementById("travelMode").value;
+
+  const params = new URLSearchParams({
+
+   waypoints:
+    `${selectedOrigin.lat},${selectedOrigin.lon}|${selectedDestination.lat},${selectedDestination.lon}`,
+
+   mode:mode,
+
+   details:"instruction_details",
+
+   lang:"en",
+
+   apiKey:GEOAPIFY_API_KEY.trim()
+
+  });
+
+  const response = await fetch(
+   "https://api.geoapify.com/v1/routing?"+params.toString()
+  );
+
+  const data = await response.json();
+
+  if(!response.ok){
+   throw new Error(data.message || data.error || "Routing failed: "+response.status);
+  }
+
+  const feature = data.features && data.features[0];
+
+  if(!feature){
+   throw new Error("No route found.");
+  }
+
+  routeLayer = L.geoJSON(feature,{
+
+   style:{
+    color:"#2563eb",
+    weight:6,
+    opacity:.88
+   }
+
+  }).addTo(map);
+
+  const start = L.marker([
+   selectedOrigin.lat,
+   selectedOrigin.lon
+  ]).addTo(map);
+
+  start.bindPopup("A: "+escapeHTML(selectedOrigin.label));
+
+  const end = L.marker([
+   selectedDestination.lat,
+   selectedDestination.lon
+  ]).addTo(map);
+
+  end.bindPopup("B: "+escapeHTML(selectedDestination.label));
+
+  routeStopMarkers = [start,end];
+
+  const bounds = routeLayer.getBounds();
+
+  if(bounds.isValid()){
+   map.fitBounds(bounds,{padding:[40,40]});
+  }
+
+  const props = feature.properties || {};
+
+  const distance = Number(props.distance || 0);
+  const time = Number(props.time || 0);
+
+  document.getElementById("routeInfo").innerHTML =
+
+   "<b>✅ Route found</b><br>"+
+   "📏 Distance: "+formatDistance(distance)+"<br>"+
+   "⏱️ Estimated time: "+formatTime(time)+"<br>"+
+   "🚦 Mode: "+escapeHTML(modeLabel(mode));
+
+  showInstructions(props.legs || []);
+
+  setStatus("Route displayed successfully.");
+
+ }catch(error){
+
+  console.error("Routing error:",error);
+
+  document.getElementById("routeInfo").textContent =
+   error.message || "Unable to calculate route.";
+
+  setStatus("Route calculation failed: "+error.message);
+
+ }finally{
+
+  button.disabled = false;
+  button.textContent = "Find Best Route";
+
+ }
+
+}
+
+
+// ==================================================
+// 10. TURN-BY-TURN INSTRUCTIONS
+// ==================================================
+
+function showInstructions(legs){
+
+ const box = document.getElementById("directions");
+
+ box.innerHTML = "";
+
+ const heading = document.createElement("h4");
+
+ heading.textContent = "Turn-by-Turn Directions";
+
+ box.appendChild(heading);
+
+ let count = 1;
+
+ legs.forEach(leg=>{
+
+  (leg.steps || []).forEach(step=>{
+
+   const instruction =
+    step.instruction?.text ||
+    step.instruction?.transition_instruction ||
+    "Continue along the route.";
+
+   const distance = Number(step.distance || 0);
+
+   const row = document.createElement("div");
+
+   row.className = "step";
+
+   row.textContent =
+    count+". "+instruction+
+    " ("+formatDistance(distance)+")";
+
+   box.appendChild(row);
+
+   count++;
+
+  });
+
+ });
+
+ if(count === 1){
+
+  const row = document.createElement("div");
+
+  row.className = "step";
+
+  row.textContent =
+   "Route found, but turn-by-turn instructions were not returned.";
+
+  box.appendChild(row);
+
+ }
+
+}
+
+
+// ==================================================
+// 11. CLEAR ROUTE
+// ==================================================
+
+function clearRoute(){
+
+ if(routeLayer){
+
+  map.removeLayer(routeLayer);
+  routeLayer = null;
+
+ }
+
+ routeStopMarkers.forEach(marker=>{
+  map.removeLayer(marker);
+ });
+
+ routeStopMarkers = [];
+
+ document.getElementById("directions").innerHTML = "";
+
+ document.getElementById("routeInfo").textContent =
+  "Choose a starting point and destination.";
+
+ setStatus("Route cleared.");
+
+}
+
+
+// ==================================================
+// 12. MAP STYLES
+// ==================================================
+
+function changeMapStyle(){
+
+ const style = document.getElementById("mapStyle").value;
+
+ if(!hasApiKey()){
+
+  alert("Geoapify API key is required for map styles.");
+
+  document.getElementById("mapStyle").value = "osm";
+  return;
+
+ }
+
+ if(!tileLayers[style]){
+
+  alert("This map style is unavailable. Check your API key.");
+
+  document.getElementById("mapStyle").value = "osm";
+  return;
+
+ }
+
+ Object.values(tileLayers).forEach(layer=>{
+
+  if(map.hasLayer(layer)){
+   map.removeLayer(layer);
+  }
+
+ });
+
+ tileLayers[style].addTo(map);
+
+ setStatus("Map style changed to "+style+".");
+
+}
+
+
+// ==================================================
+// 13. DISTANCE MEASUREMENT
+// ==================================================
+
+function startMeasure(){
+
+ measureMode = true;
+
+ measurePoints = [];
+
+ measureMarkers.forEach(marker=>{
+  map.removeLayer(marker);
+ });
+
+ measureMarkers = [];
+
+ if(measureLine){
+  map.removeLayer(measureLine);
+  measureLine = null;
+ }
+
+ document.getElementById("distanceInfo").textContent =
+  "Click the first point on the map.";
+
+ setStatus("Distance measuring mode enabled.");
+
+}
+
+function addMeasurePoint(lat,lon){
+
+ if(measurePoints.length >= 2){
+
+  measureMarkers.forEach(marker=>{
+   map.removeLayer(marker);
+  });
+
+  measureMarkers = [];
+
+  if(measureLine){
+   map.removeLayer(measureLine);
+   measureLine = null;
+  }
+
+  measurePoints = [];
+
+ }
+
+ const point = {lat,lon};
+
+ measurePoints.push(point);
+
+ measureMarkers.push(
+  L.marker([lat,lon]).addTo(map)
+ );
+
+ if(measurePoints.length === 1){
+
+  document.getElementById("distanceInfo").textContent =
+   "First point selected. Click the second point.";
+
+  return;
+
+ }
+
+ const distance = calculateDistance(
+  measurePoints[0],
+  measurePoints[1]
+ );
+
+ measureLine = L.polyline(
+
+  measurePoints.map(point=>[
+   point.lat,
+   point.lon
+  ]),
+
+  {
+   color:"#e11d48",
+   weight:4
+  }
+
+ ).addTo(map);
+
+ document.getElementById("distanceInfo").textContent =
+  "Straight-line distance: "+distance.toFixed(2)+" km";
+
+ measureMode = false;
+
+ setStatus("Distance calculated.");
+
+}
+
+function calculateDistance(a,b){
+
+ const R = 6371;
+
+ const toRad = degrees => degrees*Math.PI/180;
+
+ const dLat = toRad(b.lat-a.lat);
+ const dLon = toRad(b.lon-a.lon);
+
+ const x =
+  Math.sin(dLat/2)**2 +
+  Math.cos(toRad(a.lat)) *
+  Math.cos(toRad(b.lat)) *
+  Math.sin(dLon/2)**2;
+
+ return 2*R*Math.atan2(
+  Math.sqrt(x),
+  Math.sqrt(1-x)
+ );
+
+}
+
+function clearMeasurement(){
+
+ measureMode = false;
+ measurePoints = [];
+
+ measureMarkers.forEach(marker=>{
+  map.removeLayer(marker);
+ });
+
+ measureMarkers = [];
+
+ if(measureLine){
+  map.removeLayer(measureLine);
+  measureLine = null;
+ }
+
+ document.getElementById("distanceInfo").textContent =
+  "Click Start Measuring to begin.";
+
+ setStatus("Measurement cleared.");
+
+}
+
+
+// ==================================================
+// 14. GENERAL MAP CONTROLS
+// ==================================================
+
+function zoomIn(){
+ if(map) map.zoomIn();
+}
+
+function zoomOut(){
+ if(map) map.zoomOut();
+}
+
+function resetMap(){
+
+ if(map){
+  map.setView(INDIA_CENTER,5);
+  setStatus("Map reset to India.");
+ }
+
+}
+
+function toggleSidebar(){
+
+ document.getElementById("sidebar").classList.toggle("open");
+
+}
+
+
+// ==================================================
+// 15. START APPLICATION
+// ==================================================
+
+initializeMap();
+
+</script>
+</body>
+</html>
